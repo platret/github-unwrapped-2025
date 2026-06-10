@@ -17,11 +17,6 @@ export interface Theme {
 
 export type ThemeKey = "github" | "synthwave" | "sunset";
 
-export interface Repo {
-  name: string;
-  commits: number;
-}
-
 export interface Language {
   name: string;
   pct: number;
@@ -32,43 +27,44 @@ export interface Archetype {
   title: string;
   tagline: string;
   traits: string[];
-  sharePct: number;
 }
 
+/** Everything is derived live from a GitHub profile — no mock, no database. */
 export interface WrappedData {
   year: number;
-  user: { name: string; handle: string; initials: string };
+  user: { name: string; login: string; avatarUrl: string; initials: string };
 
-  totalCommits: number;
-  commitsRankPct: number;
+  // ── contribution calendar (from the public contributions API) ──
+  totalContributions: number;
   activeDays: number;
   longestStreak: number;
+  /** weeks × 7 days of intensities 0..4, GitHub-aligned (rows Sun..Sat) */
+  contributions: number[][];
+  /** commits per weekday, Mon..Sun */
+  dayHistogram: number[];
+  busiestDayName: string;
+  maxDayCount: number;
+  maxDayDate: string;
+  /** contributions per calendar month, Jan..Dec */
+  monthHistogram: number[];
+  topMonthName: string;
+  topMonthCount: number;
 
-  linesAdded: number;
-  linesRemoved: number;
-  filesChanged: number;
-
-  topRepo: { name: string; commits: number; stars: number; lang: string };
-  repos: Repo[];
-
+  // ── repositories (from the REST API) ──
+  publicRepos: number;
+  totalStars: number;
+  followers: number;
+  topRepo: { name: string; stars: number; language: string } | null;
+  repos: { name: string; stars: number }[];
   languages: Language[];
 
-  peakHour: number;
-  hourHistogram: number[];
-  busiestDayName: string;
-  dayHistogram: number[];
-  maxCommitsOneDay: number;
-  maxCommitDate: string;
+  // ── pull requests / issues (best-effort via the search API; null if unavailable) ──
+  prsMerged: number | null;
+  prsOpened: number | null;
+  issuesOpened: number | null;
 
-  pullRequests: number;
-  reviews: number;
-  issuesClosed: number;
-  longestPRTitle: string;
-
+  // ── derived from the metrics above ──
   archetype: Archetype;
-
-  /** 53 weeks × 7 days of intensities 0..4 */
-  contributions: number[][];
 }
 
 export interface Tweaks {
@@ -76,8 +72,6 @@ export interface Tweaks {
   displayFont: string;
   autoplay: boolean;
   slideSeconds: number;
-  handle: string;
-  totalCommits: number;
 }
 
 /** Props every slide receives. */
@@ -87,4 +81,5 @@ export interface SlideProps {
   theme: Theme;
   active: boolean;
   onReplay: () => void;
+  onHome: () => void;
 }

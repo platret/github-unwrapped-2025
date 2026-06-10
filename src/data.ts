@@ -1,111 +1,6 @@
-/* GitHub Unwrapped 2025 — mock data + theme tokens */
-import type { Theme, ThemeKey, WrappedData } from "./types";
-
-// ── deterministic PRNG so the contribution grid is stable across reloads ──
-function mulberry32(a: number): () => number {
-  return function () {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-// Build a 53-week × 7-day contribution grid (GitHub-style intensities 0..4)
-function buildContributions(): number[][] {
-  const rnd = mulberry32(20250609);
-  const weeks: number[][] = [];
-  let dayIndex = 0;
-  // a 47-day streak somewhere in the back half of the year
-  const streakStart = 31 * 7 + 2; // around early Aug
-  const streakLen = 47;
-  for (let w = 0; w < 53; w++) {
-    const days: number[] = [];
-    for (let d = 0; d < 7; d++) {
-      const inStreak = dayIndex >= streakStart && dayIndex < streakStart + streakLen;
-      let lvl: number;
-      if (inStreak) {
-        lvl = 3 + (rnd() > 0.45 ? 1 : 0); // heavy during streak
-      } else {
-        const r = rnd();
-        // weekends quieter
-        const weekend = d === 0 || d === 6;
-        if (r < (weekend ? 0.55 : 0.28)) lvl = 0;
-        else if (r < (weekend ? 0.78 : 0.55)) lvl = 1;
-        else if (r < 0.82) lvl = 2;
-        else if (r < 0.94) lvl = 3;
-        else lvl = 4;
-      }
-      days.push(lvl);
-      dayIndex++;
-    }
-    weeks.push(days);
-  }
-  return weeks;
-}
-
-// 24-hour commit histogram — night owl, peak at 23:00
-const hourHistogram = [
-  38, 22, 11, 4, 2, 1, 3, 9, 24, 52, 71, 83, 66, 49, 58, 74, 96, 88, 70, 92, 134, 168,
-  201, 156,
-];
-const dayHistogram = [
-  // Mon..Sun, commits
-  512, 498, 561, 488, 401, 214, 173,
-];
-
-export const WRAPPED_DATA: WrappedData = {
-  year: 2025,
-  user: { name: "Maya Render", handle: "maya-dev", initials: "MR" },
-
-  totalCommits: 2847,
-  commitsRankPct: 2, // top 2% of devs
-  activeDays: 263,
-  longestStreak: 47,
-
-  linesAdded: 184206,
-  linesRemoved: 97331,
-  filesChanged: 12480,
-
-  topRepo: { name: "aurora-engine", commits: 612, stars: 1840, lang: "TypeScript" },
-  repos: [
-    { name: "aurora-engine", commits: 612 },
-    { name: "maya-dev/dotfiles", commits: 388 },
-    { name: "frostbyte/ui-kit", commits: 301 },
-    { name: "aurora-docs", commits: 214 },
-    { name: "side-quest/raycaster", commits: 167 },
-  ],
-
-  languages: [
-    { name: "TypeScript", pct: 64, color: "#3178c6" },
-    { name: "Rust", pct: 18, color: "#dea584" },
-    { name: "Python", pct: 11, color: "#ffd343" },
-    { name: "Go", pct: 5, color: "#00add8" },
-    { name: "Shell", pct: 2, color: "#89e051" },
-  ],
-
-  peakHour: 23, // 11pm
-  hourHistogram,
-  busiestDayName: "Wednesday",
-  dayHistogram,
-  maxCommitsOneDay: 38,
-  maxCommitDate: "Mar 14",
-
-  pullRequests: 318,
-  reviews: 1204,
-  issuesClosed: 421,
-  longestPRTitle: "refactor(core): collapse the render graph into a single pass",
-
-  archetype: {
-    title: "The Night-Shift Architect",
-    tagline: "You build the foundations while the world sleeps.",
-    traits: ["Refactor-happy", "Nocturnal", "Ships on Wednesdays"],
-    sharePct: 4,
-  },
-
-  contributions: buildContributions(),
-};
+/* GitHub Unwrapped 2025 — design tokens (themes) + language color reference.
+   No user data lives here; everything about a person is fetched live in github.ts. */
+import type { Theme, ThemeKey } from "./types";
 
 // ── Theme tokens. Each theme is an ordered list of 11 per-slide color schemes.
 // A scheme = { bg, ink, accent, soft }.  Keeps every slide a bold color block
@@ -116,14 +11,14 @@ export const WRAPPED_THEMES: Record<ThemeKey, Theme> = {
     grid: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"], // heatmap 0..4
     schemes: [
       { bg: "#0d1117", ink: "#e6edf3", accent: "#39d353", soft: "rgba(57,211,83,.16)" }, // 0 intro
-      { bg: "#39d353", ink: "#052e16", accent: "#0d1117", soft: "rgba(5,46,22,.12)" }, // 1 commits
+      { bg: "#39d353", ink: "#052e16", accent: "#0d1117", soft: "rgba(5,46,22,.12)" }, // 1 contributions
       { bg: "#0d1117", ink: "#e6edf3", accent: "#39d353", soft: "rgba(57,211,83,.14)" }, // 2 streak/grid
-      { bg: "#a371f7", ink: "#1d0a3d", accent: "#fef9c3", soft: "rgba(29,10,61,.14)" }, // 3 lines
+      { bg: "#a371f7", ink: "#1d0a3d", accent: "#fef9c3", soft: "rgba(29,10,61,.14)" }, // 3 stars/repos
       { bg: "#0d1117", ink: "#e6edf3", accent: "#58a6ff", soft: "rgba(88,166,255,.16)" }, // 4 top repo
       { bg: "#58a6ff", ink: "#06223f", accent: "#0d1117", soft: "rgba(6,34,63,.13)" }, // 5 languages
-      { bg: "#0d1117", ink: "#ffa657", accent: "#ffd33d", soft: "rgba(255,166,87,.14)" }, // 6 night owl
+      { bg: "#0d1117", ink: "#ffa657", accent: "#ffd33d", soft: "rgba(255,166,87,.14)" }, // 6 active month
       { bg: "#f778ba", ink: "#410523", accent: "#fff", soft: "rgba(65,5,35,.13)" }, // 7 busiest day
-      { bg: "#0d1117", ink: "#e6edf3", accent: "#39d353", soft: "rgba(57,211,83,.14)" }, // 8 reviews
+      { bg: "#0d1117", ink: "#e6edf3", accent: "#39d353", soft: "rgba(57,211,83,.14)" }, // 8 prs/issues
       { bg: "#39d353", ink: "#052e16", accent: "#0d1117", soft: "rgba(5,46,22,.12)" }, // 9 archetype
       { bg: "#0d1117", ink: "#e6edf3", accent: "#39d353", soft: "rgba(57,211,83,.16)" }, // 10 poster
     ],
@@ -163,3 +58,53 @@ export const WRAPPED_THEMES: Record<ThemeKey, Theme> = {
     ],
   },
 };
+
+// GitHub Linguist colors for common languages (reference metadata, not user data).
+// Anything not listed falls back to a palette below.
+export const LANG_COLORS: Record<string, string> = {
+  TypeScript: "#3178c6",
+  JavaScript: "#f1e05a",
+  Python: "#3572A5",
+  Rust: "#dea584",
+  Go: "#00ADD8",
+  Java: "#b07219",
+  C: "#555555",
+  "C++": "#f34b7d",
+  "C#": "#178600",
+  Ruby: "#701516",
+  PHP: "#4F5D95",
+  Swift: "#F05138",
+  Kotlin: "#A97BFF",
+  Dart: "#00B4AB",
+  Shell: "#89e051",
+  HTML: "#e34c26",
+  CSS: "#563d7c",
+  SCSS: "#c6538c",
+  Vue: "#41b883",
+  Svelte: "#ff3e00",
+  "Jupyter Notebook": "#DA5B0B",
+  Scala: "#c22d40",
+  Elixir: "#6e4a7e",
+  Haskell: "#5e5086",
+  Lua: "#000080",
+  Perl: "#0298c3",
+  R: "#198CE7",
+  "Objective-C": "#438eff",
+  Clojure: "#db5855",
+  Erlang: "#B83998",
+  OCaml: "#3be133",
+  Zig: "#ec915c",
+  Nix: "#7e7eff",
+  Solidity: "#AA6746",
+  Vim: "#199f4b",
+  "Vim Script": "#199f4b",
+  Makefile: "#427819",
+  Dockerfile: "#384d54",
+  TeX: "#3D6117",
+  Markdown: "#083fa1",
+  Astro: "#ff5a03",
+  PowerShell: "#012456",
+  Assembly: "#6E4C13",
+};
+
+export const FALLBACK_LANG_COLORS = ["#8b949e", "#6e7681", "#a371f7", "#58a6ff", "#3fb950"];
