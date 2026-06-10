@@ -1,35 +1,53 @@
-/* GitHub Unwrapped 2025 — slide components.
-   Each slide receives { data, scheme, theme, active, onReplay }. The outer
-   .slide wrapper (in App.tsx) owns the background + the .is-active class
-   that drives the entrance reveal. */
-import type { CSSProperties } from "react";
-import { useCountUp, fmt, fmtK, hourLabel } from "./hooks";
+/* GitHub Unwrapped 2025 — slide components, bound to live data.
+   Each slide receives { data, scheme, theme, active, onReplay, onHome }. */
+import type { CSSProperties, ReactNode } from "react";
+import { useCountUp, fmt } from "./hooks";
 import { Eyebrow, MiniStat, ContribGrid } from "./components/atoms";
 import type { SlideProps } from "./types";
 
-// Helper: build a style object that carries the `--i` reveal-order custom prop.
 const reveal = (i: number, extra: CSSProperties = {}): CSSProperties =>
   ({ "--i": i, ...extra }) as CSSProperties;
+
+// A single big number that counts up when live, or "—" when the value is null.
+function CountNum({
+  value,
+  active,
+  duration = 1400,
+  delay = 0,
+}: {
+  value: number | null;
+  active: boolean;
+  duration?: number;
+  delay?: number;
+}) {
+  const n = useCountUp(value ?? 0, active && value != null, { duration, delay });
+  return <>{value == null ? "—" : fmt(n)}</>;
+}
+
+const MONTH_INITIALS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
 
 // ─── 0 · Intro ───────────────────────────────────────────────────────────────
 export function SlideIntro({ data, scheme }: SlideProps) {
   return (
     <div className="wrap center">
       <div className="reveal" style={reveal(0)}>
-        <Eyebrow>
-          GitHub Unwrapped · {data.year}
-        </Eyebrow>
+        {data.user.avatarUrl ? (
+          <img className="intro-avatar" src={data.user.avatarUrl} alt={data.user.login} />
+        ) : null}
+      </div>
+      <div className="reveal" style={reveal(0)}>
+        <Eyebrow>GitHub Unwrapped · {data.year}</Eyebrow>
       </div>
       <h1 className="display giant reveal" style={reveal(1)}>
         Your year
         <br />
         in <span style={{ color: scheme.accent }}>commits</span>
       </h1>
-      <p className="lede reveal" style={reveal(2, { maxWidth: 560 })}>
+      <p className="lede reveal" style={reveal(2, { maxWidth: 580 })}>
         Every push, every late night, every "fix typo" — {data.year} in review for
         <span className="mono handle" style={{ color: scheme.accent }}>
           {" "}
-          @{data.user.handle}
+          @{data.user.login}
         </span>
         .
       </p>
@@ -40,24 +58,24 @@ export function SlideIntro({ data, scheme }: SlideProps) {
   );
 }
 
-// ─── 1 · Total commits ───────────────────────────────────────────────────────
-export function SlideCommits({ data, scheme, active }: SlideProps) {
-  const n = useCountUp(data.totalCommits, active, { duration: 1800 });
-  const perDay = (data.totalCommits / data.activeDays).toFixed(1);
+// ─── 1 · Total contributions ─────────────────────────────────────────────────
+export function SlideContributions({ data, scheme, active }: SlideProps) {
+  const n = useCountUp(data.totalContributions, active, { duration: 1800 });
+  const perDay = data.activeDays ? (data.totalContributions / data.activeDays).toFixed(1) : "0";
   return (
     <div className="wrap center">
       <div className="reveal" style={reveal(0)}>
-        <Eyebrow>This year you pushed</Eyebrow>
+        <Eyebrow>This year you made</Eyebrow>
       </div>
       <div className="bignum display reveal" style={reveal(1, { color: scheme.ink })}>
         {fmt(n)}
       </div>
       <p className="lede reveal" style={reveal(2)}>
-        commits to your repositories.
+        contributions on GitHub.
       </p>
       <div className="pill-row reveal" style={reveal(3)}>
         <span className="pill" style={{ background: scheme.soft }}>
-          Top <b style={{ color: scheme.accent }}>{data.commitsRankPct}%</b> of developers
+          Active on <b style={{ color: scheme.accent }}>{data.activeDays}</b> days
         </span>
         <span className="pill" style={{ background: scheme.soft }}>
           ≈ <b style={{ color: scheme.accent }}>{perDay}</b> a day
@@ -76,7 +94,11 @@ export function SlideStreak({ data, scheme, active, theme }: SlideProps) {
         <Eyebrow>Your year, one square a day</Eyebrow>
       </div>
       <div className="grid-stage reveal" style={reveal(1)}>
-        <ContribGrid weeks={data.contributions} grid={theme.grid} active={active} />
+        {data.contributions.length ? (
+          <ContribGrid weeks={data.contributions} grid={theme.grid} active={active} />
+        ) : (
+          <p className="lede">No public contribution data for {data.year}.</p>
+        )}
       </div>
       <div className="stat-duo reveal" style={reveal(2)}>
         <div className="stat-block">
@@ -97,55 +119,68 @@ export function SlideStreak({ data, scheme, active, theme }: SlideProps) {
   );
 }
 
-// ─── 3 · Lines of code ───────────────────────────────────────────────────────
-export function SlideLines({ data, scheme, active }: SlideProps) {
-  const add = useCountUp(data.linesAdded, active, { duration: 1700 });
-  const rem = useCountUp(data.linesRemoved, active, { duration: 1700, delay: 150 });
-  const net = data.linesAdded - data.linesRemoved;
-  const total = data.linesAdded + data.linesRemoved;
-  const addPct = (data.linesAdded / total) * 100;
+// ─── 3 · Stars & repositories ────────────────────────────────────────────────
+export function SlideStarsRepos({ data, scheme, active }: SlideProps) {
+  const repos = useCountUp(data.publicRepos, active, { duration: 1400 });
+  const stars = useCountUp(data.totalStars, active, { duration: 1700, delay: 120 });
+  const followers = useCountUp(data.followers, active, { duration: 1400, delay: 240 });
   return (
     <div className="wrap center">
       <div className="reveal" style={reveal(0)}>
-        <Eyebrow>You moved a lot of code</Eyebrow>
+        <Eyebrow>What you put out there</Eyebrow>
       </div>
-      <div className="lines-rows">
-        <div className="line-row reveal" style={reveal(1)}>
-          <span className="line-sign" style={{ color: scheme.accent }}>
-            +
-          </span>
-          <span className="line-num display" style={{ color: scheme.ink }}>
-            {fmt(add)}
-          </span>
-          <span className="line-lbl">added</span>
+      <div className="triple reveal" style={reveal(1)}>
+        <div className="triple-item">
+          <div className="triple-num display" style={{ color: scheme.accent }}>
+            {fmt(repos)}
+          </div>
+          <div className="triple-lbl">public repos</div>
         </div>
-        <div className="line-row reveal" style={reveal(2)}>
-          <span className="line-sign" style={{ color: scheme.ink, opacity: 0.55 }}>
-            −
-          </span>
-          <span className="line-num display" style={{ color: scheme.ink, opacity: 0.55 }}>
-            {fmt(rem)}
-          </span>
-          <span className="line-lbl">removed</span>
+        <div className="triple-item">
+          <div className="triple-num display" style={{ color: scheme.ink }}>
+            {fmt(stars)}
+          </div>
+          <div className="triple-lbl">stars earned</div>
+        </div>
+        <div className="triple-item">
+          <div className="triple-num display" style={{ color: scheme.ink }}>
+            {fmt(followers)}
+          </div>
+          <div className="triple-lbl">followers</div>
         </div>
       </div>
-      <div className="bar reveal" style={reveal(3)}>
-        <span
-          className="bar-fill"
-          style={{ width: (active ? addPct : 0) + "%", background: scheme.accent }}
-        />
-      </div>
-      <p className="lede reveal" style={reveal(4)}>
-        A net <b style={{ color: scheme.accent }}>+{fmt(net)}</b> lines — and{" "}
-        {fmt(data.filesChanged)} files touched.
+      <p className="lede reveal" style={reveal(2)}>
+        {data.topRepo ? (
+          <>
+            Most-starred: <b style={{ color: scheme.accent }}>{data.topRepo.name}</b> with{" "}
+            {fmt(data.topRepo.stars)} stars.
+          </>
+        ) : (
+          <>A fresh slate — the best repos are still ahead of you.</>
+        )}
       </p>
     </div>
   );
 }
 
-// ─── 4 · Top repository ──────────────────────────────────────────────────────
+// ─── 4 · Top repository + leaderboard ────────────────────────────────────────
 export function SlideTopRepo({ data, scheme, active }: SlideProps) {
-  const max = data.repos[0].commits;
+  if (!data.topRepo || !data.repos.length) {
+    return (
+      <div className="wrap center">
+        <div className="reveal" style={reveal(0)}>
+          <Eyebrow>Your home base</Eyebrow>
+        </div>
+        <h2 className="display headline reveal" style={reveal(1, { color: scheme.ink })}>
+          No public repos yet.
+        </h2>
+        <p className="lede reveal" style={reveal(2)}>
+          Every legendary repo starts with <span className="mono">git init</span>.
+        </p>
+      </div>
+    );
+  }
+  const max = Math.max(1, data.repos[0].stars);
   return (
     <div className="wrap">
       <div className="reveal" style={reveal(0)}>
@@ -158,9 +193,8 @@ export function SlideTopRepo({ data, scheme, active }: SlideProps) {
         <h2 className="display repo-name">{data.topRepo.name}</h2>
       </div>
       <p className="lede reveal" style={reveal(2)}>
-        <b style={{ color: scheme.accent }}>{fmt(data.topRepo.commits)}</b> commits ·
-        <b style={{ color: scheme.ink }}> {fmt(data.topRepo.stars)}</b> stars ·
-        <span className="mono"> {data.topRepo.lang}</span>
+        <b style={{ color: scheme.accent }}>{fmt(data.topRepo.stars)}</b> stars ·
+        <span className="mono"> {data.topRepo.language}</span>
       </p>
       <div className="repo-list reveal" style={reveal(3)}>
         {data.repos.map((r, i) => (
@@ -171,7 +205,7 @@ export function SlideTopRepo({ data, scheme, active }: SlideProps) {
               <span
                 className="repo-bar"
                 style={{
-                  width: (active ? (r.commits / max) * 100 : 0) + "%",
+                  width: (active ? (r.stars / max) * 100 : 0) + "%",
                   background: i === 0 ? scheme.accent : scheme.soft,
                   transitionDelay: 120 * i + "ms",
                 }}
@@ -181,7 +215,7 @@ export function SlideTopRepo({ data, scheme, active }: SlideProps) {
               className="repo-count mono"
               style={{ color: i === 0 ? scheme.accent : undefined }}
             >
-              {r.commits}
+              ★{r.stars}
             </span>
           </div>
         ))}
@@ -192,6 +226,18 @@ export function SlideTopRepo({ data, scheme, active }: SlideProps) {
 
 // ─── 5 · Languages ───────────────────────────────────────────────────────────
 export function SlideLanguages({ data, scheme, active }: SlideProps) {
+  if (!data.languages.length) {
+    return (
+      <div className="wrap center">
+        <div className="reveal" style={reveal(0)}>
+          <Eyebrow>The languages you spoke</Eyebrow>
+        </div>
+        <h2 className="display headline reveal" style={reveal(1, { color: scheme.ink })}>
+          No language data to show.
+        </h2>
+      </div>
+    );
+  }
   return (
     <div className="wrap">
       <div className="reveal" style={reveal(0)}>
@@ -223,42 +269,47 @@ export function SlideLanguages({ data, scheme, active }: SlideProps) {
   );
 }
 
-// ─── 6 · Night owl — hourly histogram ────────────────────────────────────────
-export function SlideNightOwl({ data, scheme, active }: SlideProps) {
-  const max = Math.max(...data.hourHistogram);
+// ─── 6 · Most active month ───────────────────────────────────────────────────
+export function SlideActiveMonth({ data, scheme, active }: SlideProps) {
+  const max = Math.max(1, ...data.monthHistogram);
+  const peak = data.monthHistogram.indexOf(Math.max(...data.monthHistogram));
   return (
     <div className="wrap center">
       <div className="reveal" style={reveal(0)}>
-        <Eyebrow>When you ship</Eyebrow>
+        <Eyebrow>When you were in the zone</Eyebrow>
       </div>
-      <h2 className="display headline reveal" style={reveal(1)}>
-        You're a <span style={{ color: scheme.accent }}>Night Owl</span>.
+      <h2 className="display giant2 reveal" style={reveal(1, { color: scheme.ink })}>
+        {data.topMonthName}
       </h2>
-      <p className="lede reveal" style={reveal(2)}>
-        Peak focus at <b style={{ color: scheme.accent }}>{hourLabel(data.peakHour)}</b> — when
-        the office is empty.
-      </p>
-      <div className="hours reveal" style={reveal(3)}>
-        {data.hourHistogram.map((v, h) => (
-          <span key={h} className="hour-col">
+      <div className="hours reveal" style={reveal(2)}>
+        {data.monthHistogram.map((v, i) => (
+          <span key={i} className="hour-col">
             <span
               className="hour-bar"
               style={{
                 height: (active ? (v / max) * 100 : 0) + "%",
-                background: h === data.peakHour ? scheme.accent : scheme.soft,
-                transitionDelay: h * 22 + "ms",
+                background: i === peak && data.topMonthCount > 0 ? scheme.accent : scheme.soft,
+                transitionDelay: i * 40 + "ms",
               }}
             />
           </span>
         ))}
       </div>
-      <div className="hours-axis reveal mono" style={reveal(3)}>
-        <span>12 AM</span>
-        <span>6 AM</span>
-        <span>12 PM</span>
-        <span>6 PM</span>
-        <span>11 PM</span>
+      <div className="hours-axis reveal mono" style={reveal(2)}>
+        {MONTH_INITIALS.map((m, i) => (
+          <span key={i}>{m}</span>
+        ))}
       </div>
+      <p className="lede reveal" style={reveal(3)}>
+        {data.topMonthCount > 0 ? (
+          <>
+            <b style={{ color: scheme.accent }}>{fmt(data.topMonthCount)}</b> contributions in{" "}
+            {data.topMonthName} alone.
+          </>
+        ) : (
+          <>A quiet year, month to month.</>
+        )}
+      </p>
     </div>
   );
 }
@@ -266,8 +317,8 @@ export function SlideNightOwl({ data, scheme, active }: SlideProps) {
 // ─── 7 · Busiest day ─────────────────────────────────────────────────────────
 export function SlideBusiestDay({ data, scheme, active }: SlideProps) {
   const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-  const max = Math.max(...data.dayHistogram);
-  const peak = data.dayHistogram.indexOf(max);
+  const max = Math.max(1, ...data.dayHistogram);
+  const peak = data.dayHistogram.indexOf(Math.max(...data.dayHistogram));
   return (
     <div className="wrap center">
       <div className="reveal" style={reveal(0)}>
@@ -284,7 +335,7 @@ export function SlideBusiestDay({ data, scheme, active }: SlideProps) {
                 className="day-bar"
                 style={{
                   height: (active ? (data.dayHistogram[i] / max) * 100 : 0) + "%",
-                  background: i === peak ? scheme.accent : scheme.soft,
+                  background: i === peak && data.totalContributions > 0 ? scheme.accent : scheme.soft,
                   transitionDelay: i * 70 + "ms",
                 }}
               />
@@ -299,45 +350,57 @@ export function SlideBusiestDay({ data, scheme, active }: SlideProps) {
         ))}
       </div>
       <p className="lede reveal" style={reveal(3)}>
-        Your record: <b style={{ color: scheme.accent }}>{data.maxCommitsOneDay} commits</b> in a
-        single day, on {data.maxCommitDate}.
+        {data.maxDayCount > 0 ? (
+          <>
+            Your record: <b style={{ color: scheme.accent }}>{data.maxDayCount} in a day</b>, on{" "}
+            {data.maxDayDate}.
+          </>
+        ) : (
+          <>Plenty of room to set a record next year.</>
+        )}
       </p>
     </div>
   );
 }
 
-// ─── 8 · Beyond commits — reviews ────────────────────────────────────────────
-export function SlideReviews({ data, scheme, active }: SlideProps) {
-  const pr = useCountUp(data.pullRequests, active, { duration: 1400 });
-  const rv = useCountUp(data.reviews, active, { duration: 1600, delay: 120 });
-  const is = useCountUp(data.issuesClosed, active, { duration: 1400, delay: 240 });
+// ─── 8 · Pull requests & issues ──────────────────────────────────────────────
+export function SlidePRsIssues({ data, scheme, active }: SlideProps) {
+  const allNull = data.prsMerged == null && data.prsOpened == null && data.issuesOpened == null;
   return (
     <div className="wrap center">
       <div className="reveal" style={reveal(0)}>
-        <Eyebrow>It wasn't all your code</Eyebrow>
+        <Eyebrow>Beyond the commits</Eyebrow>
       </div>
       <div className="triple reveal" style={reveal(1)}>
         <div className="triple-item">
           <div className="triple-num display" style={{ color: scheme.accent }}>
-            {fmt(pr)}
+            <CountNum value={data.prsMerged} active={active} duration={1400} />
           </div>
           <div className="triple-lbl">PRs merged</div>
         </div>
         <div className="triple-item">
           <div className="triple-num display" style={{ color: scheme.ink }}>
-            {fmt(rv)}
+            <CountNum value={data.prsOpened} active={active} duration={1600} delay={120} />
           </div>
-          <div className="triple-lbl">reviews left</div>
+          <div className="triple-lbl">PRs opened</div>
         </div>
         <div className="triple-item">
           <div className="triple-num display" style={{ color: scheme.ink }}>
-            {fmt(is)}
+            <CountNum value={data.issuesOpened} active={active} duration={1400} delay={240} />
           </div>
-          <div className="triple-lbl">issues closed</div>
+          <div className="triple-lbl">issues opened</div>
         </div>
       </div>
       <p className="lede reveal" style={reveal(2)}>
-        You reviewed more code than you wrote. The team noticed.
+        {allNull ? (
+          <>
+            GitHub's search API was rate-limited, so these are hidden — but your{" "}
+            <b style={{ color: scheme.accent }}>{fmt(data.totalContributions)}</b> contributions
+            still count.
+          </>
+        ) : (
+          <>Code is a team sport — and you showed up for it.</>
+        )}
       </p>
     </div>
   );
@@ -365,15 +428,18 @@ export function SlideArchetype({ data, scheme }: SlideProps) {
         ))}
       </div>
       <p className="footnote reveal" style={reveal(4)}>
-        Only <b style={{ color: scheme.accent }}>{a.sharePct}%</b> of developers share your type.
+        Built across <b style={{ color: scheme.accent }}>{fmt(data.publicRepos)}</b> public repos.
       </p>
     </div>
   );
 }
 
 // ─── 10 · Shareable poster ───────────────────────────────────────────────────
-export function SlidePoster({ data, scheme, onReplay }: SlideProps) {
-  const net = data.linesAdded - data.linesRemoved;
+export function SlidePoster({ data, scheme, onReplay, onHome }: SlideProps) {
+  const headlineStat: { k: string; v: ReactNode } =
+    data.prsMerged != null
+      ? { k: "PRs merged", v: fmt(data.prsMerged) }
+      : { k: "stars earned", v: fmt(data.totalStars) };
   return (
     <div className="wrap center">
       <div className="reveal" style={reveal(0)}>
@@ -383,10 +449,14 @@ export function SlidePoster({ data, scheme, onReplay }: SlideProps) {
         <div className="poster-top">
           <div className="poster-id">
             <span className="poster-avatar" style={{ background: scheme.accent }}>
-              {data.user.initials}
+              {data.user.avatarUrl ? (
+                <img src={data.user.avatarUrl} alt={data.user.login} />
+              ) : (
+                data.user.initials
+              )}
             </span>
             <div>
-              <div className="poster-handle mono">@{data.user.handle}</div>
+              <div className="poster-handle mono">@{data.user.login}</div>
               <div className="poster-sub">GitHub Unwrapped</div>
             </div>
           </div>
@@ -394,20 +464,24 @@ export function SlidePoster({ data, scheme, onReplay }: SlideProps) {
         </div>
 
         <div className="poster-grid">
-          <MiniStat k="commits" v={fmt(data.totalCommits)} accent={scheme.accent} />
+          <MiniStat k="contributions" v={fmt(data.totalContributions)} accent={scheme.accent} />
           <MiniStat k="longest streak" v={data.longestStreak + "d"} accent={scheme.accent} />
-          <MiniStat k="PRs merged" v={fmt(data.pullRequests)} accent={scheme.accent} />
-          <MiniStat k="net lines" v={"+" + fmtK(net)} accent={scheme.accent} />
+          <MiniStat k={headlineStat.k} v={headlineStat.v} accent={scheme.accent} />
+          <MiniStat k="public repos" v={fmt(data.publicRepos)} accent={scheme.accent} />
         </div>
 
-        <div className="poster-langbar">
-          {data.languages.map((l) => (
-            <span key={l.name} style={{ width: l.pct + "%", background: l.color }} />
-          ))}
-        </div>
+        {data.languages.length > 0 && (
+          <div className="poster-langbar">
+            {data.languages.map((l) => (
+              <span key={l.name} style={{ width: l.pct + "%", background: l.color }} />
+            ))}
+          </div>
+        )}
         <div className="poster-foot">
           <span className="mono">
-            {data.languages[0].name} · {data.languages[0].pct}%
+            {data.languages[0]
+              ? `${data.languages[0].name} · ${data.languages[0].pct}%`
+              : data.user.name}
           </span>
           <span className="poster-arche" style={{ color: scheme.accent }}>
             {data.archetype.title}
@@ -418,12 +492,12 @@ export function SlidePoster({ data, scheme, onReplay }: SlideProps) {
         <button
           className="btn primary"
           style={{ background: scheme.accent, color: scheme.bg }}
-          onClick={() => alert("In a real build this would render a PNG to share. ✦")}
+          onClick={onReplay}
         >
-          Share your card
-        </button>
-        <button className="btn ghost" onClick={onReplay}>
           Replay ↻
+        </button>
+        <button className="btn ghost" onClick={onHome}>
+          Try another profile
         </button>
       </div>
     </div>
